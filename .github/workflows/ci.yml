@@ -1,0 +1,40 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  config-hygiene:
+    name: Validate repository manifests and documentation
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Validate JSON manifests and docs
+        run: |
+          python3 - <<'PY'
+          import json, pathlib
+          for rel in ["package.json", "dfx.json", "tsconfig.json", "funding.json", "backend/cap/cover.json"]:
+              p = pathlib.Path(rel)
+              assert p.is_file() and p.stat().st_size > 0, f"missing {rel}"
+              json.loads(p.read_text(encoding="utf-8"))
+          for doc in ["README.md", "ARKHE_TECHNICAL_DOCUMENTATION.md"]:
+              p = pathlib.Path(doc)
+              assert p.is_file() and p.stat().st_size > 0, f"missing {doc}"
+          print("OK: dmail-master JSON manifests and docs verified.")
+          PY
